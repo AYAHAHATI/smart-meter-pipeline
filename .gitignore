@@ -1,0 +1,15 @@
+# Environnements Python
+.venv/
+.venv-dbt/
+__pycache__/
+
+# Progression de Spark (phase 3)
+spark/checkpoints/
+
+# Fichiers générés par dbt (phase 4)
+dbt/**/target/
+dbt/**/logs/
+
+# Fichiers système
+.DS_Store
+Thumbs.db

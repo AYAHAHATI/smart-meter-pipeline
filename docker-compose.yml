@@ -1,0 +1,86 @@
+# =============================================================
+#  Pipeline temps réel - Compteurs intelligents
+#  Phase 1 : infrastructure (Kafka + PostgreSQL + Kafka UI)
+#  Lancer :  docker compose up -d
+#  Arrêter : docker compose down
+# =============================================================
+
+services:
+
+  # -----------------------------------------------------------
+  # KAFKA : le "cahier partagé" qui reçoit et garde les messages
+  # Mode KRaft = Kafka gère seul ses métadonnées (plus de ZooKeeper)
+  # -----------------------------------------------------------
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: kafka
+    hostname: kafka                      # le nom de la machine dans le réseau Docker
+    ports:
+      - "9092:9092"                      # accès depuis TON PC (scripts Python)
+    environment:
+      # --- Identité et rôles ---
+      CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"   # identifiant fixe du cluster
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      # --- Les 3 portes d'entrée (listeners) ---
+      #  PLAINTEXT      : pour les autres conteneurs (Spark, Kafka UI) -> kafka:29092
+      #  PLAINTEXT_HOST : pour ton PC                                 -> localhost:9092
+      #  CONTROLLER     : usage interne de Kafka (coordination KRaft)
+      #  Hôte vide (://:PORT) = écoute sur toutes les interfaces, et Kafka
+      #  annonce son nom de machine (kafka) au lieu de 0.0.0.0
+      KAFKA_LISTENERS: PLAINTEXT://:29092,PLAINTEXT_HOST://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+
+      # --- Un seul broker -> une seule copie (en production : 3) ---
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+
+      # --- Où Kafka écrit ses messages sur le disque ---
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+
+  # -----------------------------------------------------------
+  # KAFKA UI : interface web pour "voir" les messages dans Kafka
+  # http://localhost:8085
+  # -----------------------------------------------------------
+  kafka-ui:
+    image: kafbat/kafka-ui:latest
+    container_name: kafka-ui
+    ports:
+      - "8085:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    depends_on:
+      - kafka
+
+  # -----------------------------------------------------------
+  # POSTGRESQL : l'entrepôt où on stocke les données traitées
+  # -----------------------------------------------------------
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: pipeline
+      POSTGRES_PASSWORD: pipeline
+      POSTGRES_DB: energy
+    volumes:
+      - pg_data:/var/lib/postgresql/data              # données persistantes
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql  # exécuté au 1er démarrage
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pipeline -d energy"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pg_data:
