@@ -1,0 +1,24 @@
+version: 2
+
+# La source : la table brute remplie en continu par Spark (Phase 3)
+sources:
+  - name: raw
+    schema: raw
+    description: "Données brutes écrites par Spark Structured Streaming."
+    tables:
+      - name: meter_readings
+        description: "Une ligne = un message Kafka (une mesure d'un compteur)."
+        # Fraîcheur : si Spark n'a rien écrit depuis 5 minutes, il y a un problème
+        loaded_at_field: ingested_at
+        freshness:
+          warn_after: {count: 5, period: minute}
+          error_after: {count: 30, period: minute}
+        columns:
+          - name: kafka_partition
+            tests: [not_null]
+          - name: kafka_offset
+            tests: [not_null]
+          - name: meter_id
+            tests: [not_null]
+          - name: event_time
+            tests: [not_null]

@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: stg_meter_readings
+    description: "Mesures brutes nettoyées, une ligne par message Kafka."
+    columns:
+      - name: reading_id
+        description: "Identifiant unique : partition Kafka + offset."
+        tests: [unique, not_null]
+      - name: meter_id
+        tests: [not_null]
+      - name: region
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["Rabat", "Casablanca", "Fes", "Marrakech", "Tanger"]
+      - name: event_time
+        tests: [not_null]
+      - name: ingestion_lag_s
+        description: "Secondes entre la mesure et son écriture en base."
+      - name: is_late
+        description: "Vrai si la mesure est arrivée avec plus d'une minute de retard."
+      - name: anomaly_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["NEGATIVE_CONSUMPTION", "CONSUMPTION_SPIKE", "VOLTAGE_OUT_OF_RANGE"]

@@ -9,7 +9,10 @@ spark/checkpoints/
 # Fichiers générés par dbt (phase 4)
 dbt/**/target/
 dbt/**/logs/
+dbt/**/.user.yml
 
 # Fichiers système
 .DS_Store
 Thumbs.db
+# Résultats des scripts de test
+logs/

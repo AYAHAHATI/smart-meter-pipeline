@@ -1,0 +1,35 @@
+# =============================================================
+#  Projet dbt - Compteurs intelligents (Phase 4)
+#  Transforme les données brutes (raw) en tables prêtes à l'analyse
+#
+#  raw.meter_readings  (écrit par Spark)
+#        │
+#        ▼
+#  staging.stg_meter_readings      (nettoyage, renommage, colonnes calculées)
+#        │
+#        ▼
+#  marts.dim_meters                (un compteur = une ligne)
+#  marts.fct_meter_hourly          (consommation par compteur et par heure)
+#  marts.fct_region_hourly         (consommation par ville et par heure)
+#  marts.fct_anomalies             (la liste des anomalies détectées)
+# =============================================================
+name: smart_meter
+version: "1.0.0"
+config-version: 2
+
+profile: smart_meter            # le profil de connexion (voir profiles.yml)
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  smart_meter:
+    staging:
+      +schema: staging          # -> schéma PostgreSQL "staging"
+      +materialized: view       # une vue : toujours à jour, ne prend pas de place
+    marts:
+      +schema: marts            # -> schéma PostgreSQL "marts"
+      +materialized: table      # une vraie table : rapide à lire pour les tableaux de bord

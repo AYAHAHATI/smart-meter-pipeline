@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: dim_meters
+    description: "Un compteur par ligne : ville, volumes, taux d'anomalies, statut."
+    columns:
+      - name: meter_id
+        tests: [unique, not_null]
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["OK", "A SURVEILLER", "SILENCIEUX"]
+
+  - name: fct_meter_hourly
+    description: "Consommation par compteur et par heure (modèle incrémental)."
+    tests:
+      - unique_combination:
+          arguments:
+            columns: ["meter_id", "event_hour"]
+    columns:
+      - name: meter_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_meters')
+                field: meter_id
+      - name: event_hour
+        tests: [not_null]
+      - name: total_kwh
+        description: "Somme des consommations valides (les valeurs négatives sont exclues)."
+      - name: nb_readings
+        tests: [not_null]
+
+  - name: fct_region_hourly
+    description: "Consommation par ville et par heure."
+    tests:
+      - unique_combination:
+          arguments:
+            columns: ["region", "event_hour"]
+
+  - name: fct_anomalies
+    description: "Une ligne par anomalie détectée par Spark."
+    columns:
+      - name: reading_id
+        tests: [unique, not_null]
+      - name: severity
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["CRITIQUE", "ELEVEE", "MOYENNE"]

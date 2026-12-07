@@ -1,0 +1,17 @@
+# =============================================================
+#  Connexion de dbt à PostgreSQL (le conteneur "postgres")
+#  dbt tourne sur ton PC -> il passe par localhost:5432
+#  Mêmes identifiants que dans docker-compose.yml (projet local uniquement)
+# =============================================================
+smart_meter:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('PG_HOST', 'localhost') }}"
+      port: "{{ env_var('PG_PORT', '5432') | int }}"
+      user: "{{ env_var('PG_USER', 'pipeline') }}"
+      password: "{{ env_var('PG_PASSWORD', 'pipeline') }}"
+      dbname: energy
+      schema: analytics          # schéma par défaut (non utilisé : chaque dossier a le sien)
+      threads: 4

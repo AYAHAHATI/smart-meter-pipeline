@@ -1,6 +1,7 @@
 # =============================================================
 #  Pipeline temps réel - Compteurs intelligents
 #  Phase 1 : infrastructure (Kafka + PostgreSQL + Kafka UI)
+#  Phase 3 : traitement temps réel (Spark Structured Streaming)
 #  Lancer :  docker compose up -d
 #  Arrêter : docker compose down
 # =============================================================
@@ -82,5 +83,32 @@ services:
       timeout: 5s
       retries: 10
 
+  # -----------------------------------------------------------
+  # SPARK : lit Kafka en continu, détecte les anomalies,
+  # écrit dans PostgreSQL (Phase 3)
+  # -----------------------------------------------------------
+  spark:
+    build: ./spark                       # construit l'image à partir de spark/Dockerfile
+    container_name: spark
+    depends_on:
+      kafka:
+        condition: service_started
+      postgres:
+        condition: service_healthy       # attend que PostgreSQL soit vraiment prêt
+    volumes:
+      - ./spark:/opt/app                 # notre code Python, visible dans le conteneur
+      - ivy_cache:/opt/ivy               # cache des bibliothèques Java téléchargées
+      - spark_checkpoints:/opt/checkpoints   # le checkpoint : où Spark s'est arrêté dans Kafka
+    command: >
+      /opt/spark/bin/spark-submit
+      --master local[*]
+      --conf spark.jars.ivy=/opt/ivy
+      --conf spark.sql.session.timeZone=UTC
+      --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3,org.postgresql:postgresql:42.7.4
+      /opt/app/stream_processor.py
+    restart: on-failure                  # redémarre Spark automatiquement s'il plante
+
 volumes:
   pg_data:
+  ivy_cache:
+  spark_checkpoints:

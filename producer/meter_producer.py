@@ -10,8 +10,10 @@ Temps accéléré : une mesure représente la consommation d'un intervalle de
 produire assez de volume et tester le streaming.
 
 Lancer :   python producer\\meter_producer.py
+           python producer\\meter_producer.py --duration 90   (s'arrête seul après 90 s)
 Arrêter :  Ctrl + C
 """
+import argparse
 import json
 import random
 import time
@@ -124,13 +126,22 @@ def print_stats():
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Simulateur de compteurs intelligents")
+    parser.add_argument("--duration", type=int, default=0,
+                        help="durée d'envoi en secondes (0 = sans fin, arrêt avec Ctrl + C)")
+    args = parser.parse_args()
+
     meters = create_meters(NB_METERS)
-    print(f"{NB_METERS} compteurs -> topic '{TOPIC}'. Ctrl + C pour arrêter.")
-    last_report = time.monotonic()
+    print(f"{NB_METERS} compteurs -> topic '{TOPIC}'. Ctrl + C pour arrêter.", flush=True)
+    start = time.monotonic()
+    last_report = start
 
     try:
         while True:
             cycle_start = time.monotonic()
+            if args.duration and cycle_start - start >= args.duration:
+                print(f"Durée de {args.duration} s atteinte, arrêt.", flush=True)
+                break
 
             for meter in meters:
                 reading, is_anomaly, is_late = make_reading(meter)
@@ -153,7 +164,7 @@ def main():
     finally:
         remaining = producer.flush(10)            # attendre les messages encore dans le tampon
         print_stats()
-        print(f"Messages non envoyés : {remaining}")
+        print(f"Messages non envoyés : {remaining}", flush=True)
 
 
 if __name__ == "__main__":
