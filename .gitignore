@@ -16,3 +16,5 @@ dbt/**/.user.yml
 Thumbs.db
 # Résultats des scripts de test
 logs/
+# Rapports CSV générés par Airflow (phase 6)
+reports/
