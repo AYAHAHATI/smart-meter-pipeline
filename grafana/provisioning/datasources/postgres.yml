@@ -1,0 +1,18 @@
+# Source de données créée automatiquement au démarrage de Grafana
+apiVersion: 1
+
+datasources:
+  - name: PostgreSQL energy
+    uid: energy-pg                       # identifiant fixe, utilisé par le tableau de bord
+    type: grafana-postgresql-datasource
+    url: postgres:5432                   # nom du conteneur dans le réseau Docker
+    user: grafana_reader                 # utilisateur en LECTURE SEULE (sql/02_grafana_reader.sql)
+    secureJsonData:
+      password: grafana_reader
+    jsonData:
+      database: energy
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    isDefault: true
+    editable: false

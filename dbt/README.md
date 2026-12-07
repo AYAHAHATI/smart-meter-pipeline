@@ -21,7 +21,7 @@ Depuis le dossier du projet, dans PowerShell :
 
 ```powershell
 py -3.11 -m venv .venv-dbt
-.venv-dbt\Scripts\python.exe -m pip install -r requirements-dbt.txt
+.venv-dbt\Scripts\python.exe -m pip install -r dbt\requirements.txt
 ```
 
 ## Utilisation

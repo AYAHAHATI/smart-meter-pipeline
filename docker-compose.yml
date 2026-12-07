@@ -2,6 +2,7 @@
 #  Pipeline temps réel - Compteurs intelligents
 #  Phase 1 : infrastructure (Kafka + PostgreSQL + Kafka UI)
 #  Phase 3 : traitement temps réel (Spark Structured Streaming)
+#  Phase 5 : dbt automatique + tableau de bord Grafana
 #  Lancer :  docker compose up -d
 #  Arrêter : docker compose down
 # =============================================================
@@ -76,7 +77,9 @@ services:
       POSTGRES_DB: energy
     volumes:
       - pg_data:/var/lib/postgresql/data              # données persistantes
-      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql  # exécuté au 1er démarrage
+      # scripts exécutés au 1er démarrage, dans l'ordre alphabétique
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01_init.sql
+      - ./sql/02_grafana_reader.sql:/docker-entrypoint-initdb.d/02_grafana_reader.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U pipeline -d energy"]
       interval: 5s
@@ -108,7 +111,70 @@ services:
       /opt/app/stream_processor.py
     restart: on-failure                  # redémarre Spark automatiquement s'il plante
 
+  # -----------------------------------------------------------
+  # DBT : reconstruit les tables "marts" toutes les 60 secondes
+  # (Phase 5 ; les modèles sont ceux de la Phase 4)
+  # -----------------------------------------------------------
+  dbt:
+    build: ./dbt                         # construit l'image à partir de dbt/Dockerfile
+    container_name: dbt
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./dbt/smart_meter:/dbt           # le projet dbt, visible dans le conteneur
+    environment:
+      PG_HOST: postgres                  # dans Docker, PostgreSQL s'appelle "postgres"
+      DBT_TARGET_PATH: /tmp/dbt-target   # fichiers de travail hors du dossier partagé
+      DBT_LOG_PATH: /tmp/dbt-logs
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+      DBT_INTERVAL_S: 60
+    # Boucle : dbt build, puis attendre ; un échec n'arrête pas la boucle
+    command:
+      - sh
+      - -c
+      - |
+        echo "dbt build toutes les $${DBT_INTERVAL_S} s"
+        while true; do
+          if dbt build --profiles-dir . --quiet; then
+            echo "[$$(date -u +%H:%M:%S)] dbt build OK"
+          else
+            echo "[$$(date -u +%H:%M:%S)] dbt build EN ECHEC"
+          fi
+          sleep $${DBT_INTERVAL_S}
+        done
+    restart: unless-stopped
+
+  # -----------------------------------------------------------
+  # GRAFANA : le tableau de bord (Phase 5)
+  # http://localhost:3000   (admin / admin)
+  # Source de données et tableau de bord créés automatiquement
+  # à partir du dossier grafana/
+  # -----------------------------------------------------------
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"          # voir le tableau de bord sans se connecter
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer         # ... en lecture seule
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/smart_meter.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning   # source de données + fournisseur
+      - ./grafana/dashboards:/etc/grafana/dashboards       # le tableau de bord (JSON)
+      - grafana_data:/var/lib/grafana                      # base interne de Grafana
+    restart: unless-stopped
+
 volumes:
   pg_data:
   ivy_cache:
   spark_checkpoints:
+  grafana_data:

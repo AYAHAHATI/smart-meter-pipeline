@@ -1,0 +1,11 @@
+# Grafana charge tous les tableaux de bord JSON du dossier ci-dessous
+apiVersion: 1
+
+providers:
+  - name: smart-meter
+    folder: Compteurs intelligents
+    type: file
+    allowUiUpdates: false
+    updateIntervalSeconds: 30            # relit les fichiers JSON toutes les 30 s
+    options:
+      path: /etc/grafana/dashboards
