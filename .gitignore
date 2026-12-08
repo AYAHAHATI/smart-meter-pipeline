@@ -18,3 +18,8 @@ Thumbs.db
 logs/
 # Rapports CSV générés par Airflow (phase 6)
 reports/
+
+# Fichiers personnels hors projet
+*.ppsx
+# Doublon de spark/Dockerfile
+/Dockerfile
